@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Relay Control</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            max-width: 420px;
+            margin: auto;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 12px 0;
+        }
+
+        button {
+            padding: 12px 18px;
+            font-size: 16px;
+            margin-left: 6px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+
+        #status {
+            padding: 10px;
+            margin: 12px 0;
+            border-radius: 6px;
+            background: #eee;
+        }
+
+        #status.ok {
+            background: #d8f5d8;
+        }
+
+        #status.error {
+            background: #f8d7d7;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Relay Control</h2>
+    <input id="token" type="password" placeholder="Enter your token">
+    <div id="status">Connecting...</div>
+    <div id="panel"></div>
+
+    <script>
+        const statusBox = document.getElementById("status");
+
+        function showStatus(message, kind) {
+            statusBox.textContent = message;
+            statusBox.className = kind;
+        }
+
+        async function loadStates() {
+            try {
+                const res = await fetch("/api/relay", { cache: "no-store" });
+                const text = await res.text();
+                if (!res.ok) {
+                    showStatus("Server problem: " + text, "error");
+                    return;
+                }
+                const states = text.split(",");
+                const panel = document.getElementById("panel");
+                panel.innerHTML = "";
+                states.forEach((state, i) => {
+                    const n = i + 1;
+                    panel.insertAdjacentHTML("beforeend",
+                        `<div class="row">
+             <span>Channel ${n}: <b>${state}</b></span>
+             <span>
+               <button onclick="setRelay(${n}, 'ON')">ON</button>
+               <button onclick="setRelay(${n}, 'OFF')">OFF</button>
+             </span>
+           </div>`);
+                });
+                showStatus("Connected. Updated " + new Date().toLocaleTimeString(), "ok");
+            } catch (err) {
+                showStatus("Cannot reach the server. Check your internet connection.", "error");
+            }
+        }
+
+        async function setRelay(channel, state) {
+            const token = document.getElementById("token").value.trim();
+            if (!token) {
+                showStatus("Type your token first.", "error");
+                return;
+            }
+            showStatus("Sending command...", "");
+            try {
+                const res = await fetch("/api/relay", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "Authorization": token },
+                    body: JSON.stringify({ channel, state })
+                });
+                const text = await res.text();
+                if (res.status === 401) {
+                    showStatus("Token is wrong. It must match RELAY_TOKEN in Vercel exactly.", "error");
+                    return;
+                }
+                if (!res.ok) {
+                    showStatus("Server problem: " + text, "error");
+                    return;
+                }
+                showStatus(`Channel ${channel} set to ${state}. The relay changes within about 3 seconds.`, "ok");
+                loadStates();
+            } catch (err) {
+                showStatus("Command failed to send. Check your connection.", "error");
+            }
+        }
+
+        loadStates();
+        setInterval(loadStates, 5000);
+    </script>
+</body>
+
+</html>
