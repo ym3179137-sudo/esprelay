@@ -1,147 +1,445 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cyber Relay AI Control System</title>
+    <title>CYBER RELAY // AI CONTROL</title>
     <style>
+        :root {
+            --g: #00ff9c;
+            --g-dim: #00a86b;
+            --bg: #050807;
+            --panel: #0a100d;
+            --line: #0f3d2a;
+            --red: #ff3b5c;
+            --amber: #ffb000;
+            --muted: #4f7a66;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: sans-serif;
-            padding: 20px;
-            max-width: 480px;
-            margin: auto;
+            margin: 0;
+            min-height: 100vh;
+            padding: 18px 14px 60px;
+            background: var(--bg);
+            color: var(--g);
+            font-family: "Consolas", "Courier New", monospace;
+            font-size: 15px;
+            background-image:
+                radial-gradient(circle at 50% -20%, rgba(0, 255, 156, 0.08), transparent 60%),
+                repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0 1px, transparent 1px 3px);
         }
 
-        h2 {
-            margin-bottom: 4px;
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, rgba(0, 255, 156, 0.03) 0 2px, transparent 2px 4px);
+            animation: scan 8s linear infinite;
         }
 
-        .box {
-            border: 1px solid #ccc;
+        @keyframes scan {
+            from {
+                background-position: 0 0;
+            }
+
+            to {
+                background-position: 0 100%;
+            }
+        }
+
+        .wrap {
+            max-width: 620px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .top {
+            border: 1px solid var(--line);
+            background: var(--panel);
+            padding: 12px 14px;
             border-radius: 6px;
-            padding: 12px;
-            margin: 14px 0;
+            margin-bottom: 14px;
+            box-shadow: 0 0 18px rgba(0, 255, 156, 0.08);
         }
 
-        .row {
+        .title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-shadow: 0 0 8px var(--g);
+        }
+
+        .sub {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .cursor::after {
+            content: "_";
+            animation: blink 1s steps(1) infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        .panel {
+            border: 1px solid var(--line);
+            background: var(--panel);
+            border-radius: 6px;
+            padding: 14px;
+            margin-bottom: 14px;
+        }
+
+        .panel h2 {
+            margin: 0 0 12px;
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: var(--muted);
+            text-transform: uppercase;
+            border-bottom: 1px dashed var(--line);
+            padding-bottom: 8px;
+        }
+
+        .prompt {
+            color: var(--muted);
+        }
+
+        .status {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .status .ok {
+            color: var(--g);
+        }
+
+        .status .err {
+            color: var(--red);
+        }
+
+        .msg {
+            display: none;
+            padding: 10px 12px;
+            border-radius: 4px;
+            margin-bottom: 14px;
+            border: 1px solid var(--line);
+            background: #071510;
+            font-size: 13px;
+        }
+
+        .msg.show {
+            display: block;
+        }
+
+        .msg.error {
+            color: var(--red);
+            border-color: #5c1a26;
+            background: #1a0709;
+        }
+
+        .msg.ok {
+            color: var(--g);
+        }
+
+        .ch {
             display: flex;
-            justify-content: space-between;
             align-items: center;
-            margin: 10px 0;
-            flex-wrap: wrap;
-            gap: 6px;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            background: #070d0a;
+        }
+
+        .ch:last-child {
+            margin-bottom: 0;
+        }
+
+        .ch-name {
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .state {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 8px;
+            font-size: 12px;
+            font-weight: 700;
+            border: 1px solid var(--muted);
+            color: var(--muted);
+        }
+
+        .state.on {
+            color: var(--g);
+            border-color: var(--g);
+            text-shadow: 0 0 6px var(--g);
+            box-shadow: 0 0 10px rgba(0, 255, 156, 0.25);
+        }
+
+        .state.off {
+            color: var(--red);
+            border-color: #5c1a26;
+        }
+
+        .ch.denied .ch-name {
+            color: var(--muted);
+        }
+
+        .btns {
+            display: flex;
+            gap: 8px;
         }
 
         button {
+            font: inherit;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
             padding: 10px 14px;
-            font-size: 15px;
-            margin: 2px;
+            background: transparent;
+            color: var(--g);
+            border: 1px solid var(--g-dim);
+            border-radius: 4px;
+            transition: all 0.15s;
+        }
+
+        button:hover:not(:disabled) {
+            background: rgba(0, 255, 156, 0.12);
+            box-shadow: 0 0 12px rgba(0, 255, 156, 0.35);
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        button:disabled {
+            opacity: 0.25;
+            cursor: not-allowed;
+        }
+
+        .btn-off {
+            color: var(--red);
+            border-color: #7a1f2f;
+        }
+
+        .btn-off:hover:not(:disabled) {
+            background: rgba(255, 59, 92, 0.12);
+            box-shadow: 0 0 12px rgba(255, 59, 92, 0.35);
+        }
+
+        .btn-alt {
+            color: var(--amber);
+            border-color: #7a5a00;
+        }
+
+        .btn-alt:hover:not(:disabled) {
+            background: rgba(255, 176, 0, 0.12);
+            box-shadow: 0 0 12px rgba(255, 176, 0, 0.3);
+        }
+
+        .lock {
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            color: #fff;
+            background: #3a0a13;
+            border: 1px solid var(--red);
+            box-shadow: 0 0 18px rgba(255, 59, 92, 0.25);
+        }
+
+        .lock:hover:not(:disabled) {
+            background: #5c1020;
+        }
+
+        .banner {
+            display: none;
+            text-align: center;
+            padding: 12px;
+            margin-bottom: 14px;
+            border: 1px solid var(--red);
+            color: var(--red);
+            background: #1a0709;
+            font-weight: 700;
+            letter-spacing: 2px;
+            animation: flash 1.2s steps(2) infinite;
+        }
+
+        .banner.show {
+            display: block;
+        }
+
+        @keyframes flash {
+            50% {
+                opacity: 0.6;
+            }
         }
 
         input {
             width: 100%;
-            padding: 10px;
-            font-size: 16px;
-            box-sizing: border-box;
-            margin: 4px 0;
+            padding: 11px;
+            margin-bottom: 10px;
+            font: inherit;
+            background: #050807;
+            color: var(--g);
+            border: 1px solid var(--line);
+            border-radius: 4px;
         }
 
-        .lock {
-            background: #c00;
-            color: #fff;
-            width: 100%;
-            padding: 14px;
-            font-size: 17px;
-            border: 0;
-            border-radius: 6px;
+        input:focus {
+            outline: none;
+            border-color: var(--g);
+            box-shadow: 0 0 10px rgba(0, 255, 156, 0.25);
         }
 
-        .banner {
-            background: #c00;
-            color: #fff;
-            padding: 12px;
-            border-radius: 6px;
-            text-align: center;
-            font-weight: bold;
-            display: none;
+        input::placeholder {
+            color: var(--muted);
         }
 
-        #status {
-            padding: 10px;
-            border-radius: 6px;
-            background: #eee;
-            margin: 10px 0;
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
-        #status.ok {
-            background: #d8f5d8;
+        .row>* {
+            flex: 1;
+            min-width: 120px;
         }
 
-        #status.error {
-            background: #f8d7d7;
+        .hidden {
+            display: none !important;
+        }
+
+        .who {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+
+        .role {
+            color: var(--amber);
         }
 
         pre {
             white-space: pre-wrap;
             font-size: 12px;
-            background: #f4f4f4;
-            padding: 8px;
-            border-radius: 6px;
+            color: var(--g-dim);
+            background: #030504;
+            border: 1px solid var(--line);
+            padding: 10px;
+            border-radius: 4px;
             max-height: 260px;
             overflow: auto;
         }
 
-        .hidden {
-            display: none;
+        .user {
+            border: 1px solid var(--line);
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            background: #070d0a;
+        }
+
+        .user label {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-right: 8px;
+            color: var(--g-dim);
+            cursor: pointer;
+        }
+
+        .user input[type="checkbox"] {
+            width: auto;
+            margin: 0;
+            accent-color: var(--g);
         }
     </style>
 </head>
 
 <body>
-    <h2>Cyber Relay AI Control System</h2>
-    <div id="status">Not logged in</div>
+    <div class="wrap">
 
-    <!-- LOGIN -->
-    <div id="authBox" class="box">
-        <input id="user" placeholder="Username (letters, numbers, _)" autocomplete="username">
-        <input id="pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
-        <button onclick="doLogin()">Log in</button>
-        <button onclick="doRegister()">Request account</button>
-    </div>
-
-    <!-- MAIN -->
-    <div id="mainBox" class="hidden">
-        <div class="row">
-            <span>Signed in as <b id="who"></b> (<span id="role"></span>)</span>
-            <button onclick="logout()">Log out</button>
+        <div class="top">
+            <div class="title">CYBER RELAY<span class="cursor"></span></div>
+            <div class="sub">AI-ASSISTED CONTROL SYSTEM // ENCRYPTED SESSION</div>
+            <div class="status" id="status"><span class="prompt">&gt;</span> system idle</div>
         </div>
 
-        <div id="banner" class="banner">LOCKED DOWN: all relays are OFF</div>
-        <div id="panel" class="box"></div>
+        <div id="msg" class="msg"></div>
 
-        <div id="adminLock" class="hidden">
-            <button class="lock" onclick="lockdown()">LOCKDOWN (all OFF)</button>
-            <div id="unlockBox" class="box hidden">
-                <b>Unlock</b>
-                <input id="unlockPass" type="password" placeholder="Unlock password">
-                <button onclick="unlock()">Unlock</button>
+        <!-- LOGIN -->
+        <div id="authBox" class="panel">
+            <h2>// AUTHENTICATE</h2>
+            <input id="user" placeholder="username" autocomplete="username">
+            <input id="pass" type="password" placeholder="password (8+ chars)" autocomplete="current-password">
+            <div class="row">
+                <button onclick="doLogin()">LOG IN</button>
+                <button class="btn-alt" onclick="doRegister()">REQUEST ACCESS</button>
             </div>
         </div>
 
-        <!-- ADMIN -->
-        <div id="adminBox" class="box hidden">
-            <b>Admin: users</b>
-            <div><button onclick="loadUsers()">Refresh users</button></div>
-            <div id="users"></div>
+        <!-- MAIN -->
+        <div id="mainBox" class="hidden">
+            <div class="panel">
+                <div class="who">
+                    <span><span class="prompt">user@</span><b id="who"></b> <span class="role" id="role"></span></span>
+                    <button onclick="logout()">LOG OUT</button>
+                </div>
+            </div>
 
-            <b>Admin: activity log</b>
-            <div><button onclick="loadLogs()">Show last 50</button></div>
-            <pre id="logs"></pre>
+            <div id="banner" class="banner">!! LOCKDOWN ACTIVE :: ALL CHANNELS OFF !!</div>
 
-            <b>Admin: AI review (advice only, takes no action)</b>
-            <div><button onclick="runAI()">Ask AI to review logs</button></div>
-            <pre id="ai"></pre>
+            <div class="panel">
+                <h2>// RELAY CHANNELS</h2>
+                <div id="panel"></div>
+            </div>
+
+            <div id="adminLock" class="hidden panel">
+                <h2>// EMERGENCY</h2>
+                <button class="lock" onclick="lockdown()">[ LOCKDOWN :: ALL OFF ]</button>
+                <div id="unlockBox" class="hidden" style="margin-top:12px">
+                    <input id="unlockPass" type="password" placeholder="unlock password">
+                    <button onclick="unlock()">UNLOCK SYSTEM</button>
+                </div>
+            </div>
+
+            <!-- ADMIN -->
+            <div id="adminBox" class="hidden">
+                <div class="panel">
+                    <h2>// USERS</h2>
+                    <button onclick="loadUsers()">REFRESH USERS</button>
+                    <div id="users" style="margin-top:12px"></div>
+                </div>
+                <div class="panel">
+                    <h2>// ACTIVITY LOG</h2>
+                    <button onclick="loadLogs()">SHOW LAST 50</button>
+                    <pre id="logs" style="margin-top:12px"></pre>
+                </div>
+                <div class="panel">
+                    <h2>// AI THREAT REVIEW (ADVICE ONLY)</h2>
+                    <button class="btn-alt" onclick="runAI()">ANALYZE LOGS</button>
+                    <pre id="ai" style="margin-top:12px"></pre>
+                </div>
+            </div>
         </div>
+
     </div>
 
     <script>
@@ -153,9 +451,16 @@
             return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         }
 
-        function status(msg, kind) {
-            $("status").textContent = msg;
-            $("status").className = kind || "";
+        function setStatus(text, kind) {
+            $("status").innerHTML = `<span class="prompt">&gt;</span> <span class="${kind || ""}">${esc(text)}</span>`;
+        }
+
+        function flash(text, kind) {
+            const m = $("msg");
+            m.textContent = text;
+            m.className = "msg show " + (kind || "");
+            clearTimeout(flash.t);
+            flash.t = setTimeout(() => { m.className = "msg"; }, 4000);
         }
 
         async function api(method, body) {
@@ -170,16 +475,17 @@
 
         async function doRegister() {
             const r = await api("POST", { action: "register", username: $("user").value.trim(), password: $("pass").value });
-            status(r.text, r.ok ? "ok" : "error");
+            flash(r.text, r.ok ? "ok" : "error");
         }
 
         async function doLogin() {
             const r = await api("POST", { action: "login", username: $("user").value.trim(), password: $("pass").value });
-            if (!r.ok) return status(r.text, "error");
+            if (!r.ok) return flash(r.text, "error");
             const data = JSON.parse(r.text);
             token = data.token;
             localStorage.setItem("cyber_token", token);
             $("pass").value = "";
+            flash("ACCESS GRANTED", "ok");
             showMain();
             refresh();
         }
@@ -190,7 +496,7 @@
             localStorage.removeItem("cyber_token");
             $("mainBox").classList.add("hidden");
             $("authBox").classList.remove("hidden");
-            status("Logged out");
+            setStatus("session closed");
         }
 
         function showMain() {
@@ -201,19 +507,19 @@
         async function refresh() {
             if (!token) return;
             const r = await api("GET");
-            if (r.status === 401) { logout(); return status("Session ended. Log in again.", "error"); }
-            if (!r.ok) return status(r.text, "error");
+            if (r.status === 401) { logout(); return flash("SESSION EXPIRED. LOG IN AGAIN.", "error"); }
+            if (!r.ok) return setStatus("link error: " + r.text, "err");
             me = JSON.parse(r.text);
             showMain();
             render();
-            status("Updated " + new Date().toLocaleTimeString(), "ok");
+            setStatus("link stable :: " + new Date().toLocaleTimeString(), "ok");
         }
 
         function render() {
             const admin = me.role === "admin";
             $("who").textContent = me.username;
-            $("role").textContent = me.role;
-            $("banner").style.display = me.locked ? "block" : "none";
+            $("role").textContent = "[" + me.role.toUpperCase() + "]";
+            $("banner").classList.toggle("show", !!me.locked);
             $("adminLock").classList.toggle("hidden", !admin);
             $("unlockBox").classList.toggle("hidden", !(admin && me.locked));
             $("adminBox").classList.toggle("hidden", !admin);
@@ -224,62 +530,64 @@
                 const n = i + 1;
                 const allowed = admin || (me.permissions && me.permissions[n] === true);
                 const disabled = me.locked || !allowed;
+                const on = s === "ON";
                 panel.insertAdjacentHTML("beforeend",
-                    `<div class="row">
-           <span>Channel ${n}: <b>${esc(s)}</b>${allowed ? "" : " (no access)"}</span>
-           <span>
+                    `<div class="ch ${allowed ? "" : "denied"}">
+           <div>
+             <div class="ch-name">CH${n}${allowed ? "" : " :: NO ACCESS"}</div>
+             <span class="state ${on ? "on" : "off"}">${on ? "ENERGIZED" : "STANDBY"}</span>
+           </div>
+           <div class="btns">
              <button ${disabled ? "disabled" : ""} onclick="setRelay(${n}, 'ON')">ON</button>
-             <button ${disabled ? "disabled" : ""} onclick="setRelay(${n}, 'OFF')">OFF</button>
-           </span>
+             <button class="btn-off" ${disabled ? "disabled" : ""} onclick="setRelay(${n}, 'OFF')">OFF</button>
+           </div>
          </div>`);
             });
         }
 
         async function setRelay(channel, state) {
             const r = await api("POST", { action: "setRelay", channel, state });
-            status(r.ok ? `Channel ${channel} set to ${state}` : r.text, r.ok ? "ok" : "error");
+            flash(r.ok ? `CH${channel} -> ${state}` : r.text, r.ok ? "ok" : "error");
             refresh();
         }
 
         async function lockdown() {
             if (!confirm("Turn ALL relays OFF and lock the controls?")) return;
             const r = await api("POST", { action: "lockdown" });
-            status(r.text, r.ok ? "ok" : "error");
+            flash(r.ok ? "LOCKDOWN ENGAGED" : r.text, r.ok ? "ok" : "error");
             refresh();
         }
 
         async function unlock() {
             const r = await api("POST", { action: "unlock", password: $("unlockPass").value });
             $("unlockPass").value = "";
-            status(r.ok ? "Unlocked. Relays stay OFF until you turn them on." : r.text, r.ok ? "ok" : "error");
+            flash(r.ok ? "SYSTEM UNLOCKED. RELAYS REMAIN OFF." : r.text, r.ok ? "ok" : "error");
             refresh();
         }
 
         async function loadUsers() {
             const r = await api("POST", { action: "listUsers" });
-            if (!r.ok) return status(r.text, "error");
+            if (!r.ok) return flash(r.text, "error");
             const users = JSON.parse(r.text);
             const box = $("users");
             box.innerHTML = "";
             users.forEach((u) => {
                 if (u.role === "admin") {
-                    box.insertAdjacentHTML("beforeend", `<div class="box"><b>${esc(u.username)}</b> (admin, full access)</div>`);
+                    box.insertAdjacentHTML("beforeend", `<div class="user"><b>${esc(u.username)}</b> [ADMIN :: FULL ACCESS]</div>`);
                     return;
                 }
                 const boxes = [1, 2, 3, 4].map((c) =>
-                    `<label><input type="checkbox" data-ch="${c}" ${u.permissions[c] ? "checked" : ""} style="width:auto"> CH${c}</label>`
-                ).join(" ");
-                const approveBtn = u.approved
-                    ? ""
-                    : `<button onclick="approve('${esc(u.username)}', this)">Approve</button>`;
+                    `<label><input type="checkbox" data-ch="${c}" ${u.permissions[c] ? "checked" : ""}> CH${c}</label>`
+                ).join("");
+                const approveBtn = u.approved ? "" : `<button onclick="approve('${esc(u.username)}', this)">APPROVE</button>`;
                 box.insertAdjacentHTML("beforeend",
-                    `<div class="box" data-user="${esc(u.username)}">
-           <b>${esc(u.username)}</b> ${u.approved ? "" : "<i>(pending)</i>"}
-           <div>${boxes}</div>
-           <div>
+                    `<div class="user" data-user="${esc(u.username)}">
+           <b>${esc(u.username)}</b> ${u.approved ? "" : "<span class='role'>[PENDING]</span>"}
+           <div style="margin:8px 0">${boxes}</div>
+           <div class="row">
              ${approveBtn}
-             <button onclick="savePerms('${esc(u.username)}', this)">Save access</button>
-             <button onclick="deny('${esc(u.username)}')">Remove</button>
+             <button onclick="savePerms('${esc(u.username)}', this)">SAVE ACCESS</button>
+             <button class="btn-off" onclick="deny('${esc(u.username)}')">REMOVE</button>
            </div>
          </div>`);
             });
@@ -292,22 +600,20 @@
         }
 
         async function approve(username, btn) {
-            const perms = collectPerms(btn.closest("[data-user]"));
-            const r = await api("POST", { action: "approve", username, permissions: perms });
-            status(r.ok ? `${username} approved` : r.text, r.ok ? "ok" : "error");
+            const r = await api("POST", { action: "approve", username, permissions: collectPerms(btn.closest("[data-user]")) });
+            flash(r.ok ? `${username} APPROVED` : r.text, r.ok ? "ok" : "error");
             loadUsers();
         }
 
         async function savePerms(username, btn) {
-            const perms = collectPerms(btn.closest("[data-user]"));
-            const r = await api("POST", { action: "setPermissions", username, permissions: perms });
-            status(r.ok ? `Access saved for ${username}` : r.text, r.ok ? "ok" : "error");
+            const r = await api("POST", { action: "setPermissions", username, permissions: collectPerms(btn.closest("[data-user]")) });
+            flash(r.ok ? `ACCESS UPDATED FOR ${username}` : r.text, r.ok ? "ok" : "error");
         }
 
         async function deny(username) {
             if (!confirm(`Remove ${username}?`)) return;
             const r = await api("POST", { action: "deny", username });
-            status(r.ok ? `${username} removed` : r.text, r.ok ? "ok" : "error");
+            flash(r.ok ? `${username} REMOVED` : r.text, r.ok ? "ok" : "error");
             loadUsers();
         }
 
@@ -317,7 +623,7 @@
         }
 
         async function runAI() {
-            $("ai").textContent = "Reviewing...";
+            $("ai").textContent = "> scanning logs...";
             const r = await api("POST", { action: "aiReview" });
             $("ai").textContent = r.ok ? JSON.parse(r.text).text : r.text;
         }
