@@ -3,26 +3,39 @@
 
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Relay Control</title>
+    <title>Cyber Relay AI Control System</title>
     <style>
         body {
             font-family: sans-serif;
             padding: 20px;
-            max-width: 420px;
+            max-width: 480px;
             margin: auto;
+        }
+
+        h2 {
+            margin-bottom: 4px;
+        }
+
+        .box {
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            padding: 12px;
+            margin: 14px 0;
         }
 
         .row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin: 12px 0;
+            margin: 10px 0;
+            flex-wrap: wrap;
+            gap: 6px;
         }
 
         button {
-            padding: 12px 18px;
-            font-size: 16px;
-            margin-left: 6px;
+            padding: 10px 14px;
+            font-size: 15px;
+            margin: 2px;
         }
 
         input {
@@ -30,13 +43,34 @@
             padding: 10px;
             font-size: 16px;
             box-sizing: border-box;
+            margin: 4px 0;
+        }
+
+        .lock {
+            background: #c00;
+            color: #fff;
+            width: 100%;
+            padding: 14px;
+            font-size: 17px;
+            border: 0;
+            border-radius: 6px;
+        }
+
+        .banner {
+            background: #c00;
+            color: #fff;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+            display: none;
         }
 
         #status {
             padding: 10px;
-            margin: 12px 0;
             border-radius: 6px;
             background: #eee;
+            margin: 10px 0;
         }
 
         #status.ok {
@@ -46,82 +80,250 @@
         #status.error {
             background: #f8d7d7;
         }
+
+        pre {
+            white-space: pre-wrap;
+            font-size: 12px;
+            background: #f4f4f4;
+            padding: 8px;
+            border-radius: 6px;
+            max-height: 260px;
+            overflow: auto;
+        }
+
+        .hidden {
+            display: none;
+        }
     </style>
 </head>
 
 <body>
-    <h2>Relay Control</h2>
-    <input id="token" type="password" placeholder="Enter your token">
-    <div id="status">Connecting...</div>
-    <div id="panel"></div>
+    <h2>Cyber Relay AI Control System</h2>
+    <div id="status">Not logged in</div>
+
+    <!-- LOGIN -->
+    <div id="authBox" class="box">
+        <input id="user" placeholder="Username (letters, numbers, _)" autocomplete="username">
+        <input id="pass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+        <button onclick="doLogin()">Log in</button>
+        <button onclick="doRegister()">Request account</button>
+    </div>
+
+    <!-- MAIN -->
+    <div id="mainBox" class="hidden">
+        <div class="row">
+            <span>Signed in as <b id="who"></b> (<span id="role"></span>)</span>
+            <button onclick="logout()">Log out</button>
+        </div>
+
+        <div id="banner" class="banner">LOCKED DOWN: all relays are OFF</div>
+        <div id="panel" class="box"></div>
+
+        <div id="adminLock" class="hidden">
+            <button class="lock" onclick="lockdown()">LOCKDOWN (all OFF)</button>
+            <div id="unlockBox" class="box hidden">
+                <b>Unlock</b>
+                <input id="unlockPass" type="password" placeholder="Unlock password">
+                <button onclick="unlock()">Unlock</button>
+            </div>
+        </div>
+
+        <!-- ADMIN -->
+        <div id="adminBox" class="box hidden">
+            <b>Admin: users</b>
+            <div><button onclick="loadUsers()">Refresh users</button></div>
+            <div id="users"></div>
+
+            <b>Admin: activity log</b>
+            <div><button onclick="loadLogs()">Show last 50</button></div>
+            <pre id="logs"></pre>
+
+            <b>Admin: AI review (advice only, takes no action)</b>
+            <div><button onclick="runAI()">Ask AI to review logs</button></div>
+            <pre id="ai"></pre>
+        </div>
+    </div>
 
     <script>
-        const statusBox = document.getElementById("status");
+        const $ = (id) => document.getElementById(id);
+        let token = localStorage.getItem("cyber_token") || "";
+        let me = null;
 
-        function showStatus(message, kind) {
-            statusBox.textContent = message;
-            statusBox.className = kind;
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         }
 
-        async function loadStates() {
-            try {
-                const res = await fetch("/api/relay", { cache: "no-store" });
-                const text = await res.text();
-                if (!res.ok) {
-                    showStatus("Server problem: " + text, "error");
-                    return;
-                }
-                const states = text.split(",");
-                const panel = document.getElementById("panel");
-                panel.innerHTML = "";
-                states.forEach((state, i) => {
-                    const n = i + 1;
-                    panel.insertAdjacentHTML("beforeend",
-                        `<div class="row">
-             <span>Channel ${n}: <b>${state}</b></span>
-             <span>
-               <button onclick="setRelay(${n}, 'ON')">ON</button>
-               <button onclick="setRelay(${n}, 'OFF')">OFF</button>
-             </span>
-           </div>`);
-                });
-                showStatus("Connected. Updated " + new Date().toLocaleTimeString(), "ok");
-            } catch (err) {
-                showStatus("Cannot reach the server. Check your internet connection.", "error");
-            }
+        function status(msg, kind) {
+            $("status").textContent = msg;
+            $("status").className = kind || "";
+        }
+
+        async function api(method, body) {
+            const res = await fetch("/api/relay", {
+                method,
+                headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+                body: body ? JSON.stringify(body) : undefined,
+                cache: "no-store",
+            });
+            return { ok: res.ok, status: res.status, text: await res.text() };
+        }
+
+        async function doRegister() {
+            const r = await api("POST", { action: "register", username: $("user").value.trim(), password: $("pass").value });
+            status(r.text, r.ok ? "ok" : "error");
+        }
+
+        async function doLogin() {
+            const r = await api("POST", { action: "login", username: $("user").value.trim(), password: $("pass").value });
+            if (!r.ok) return status(r.text, "error");
+            const data = JSON.parse(r.text);
+            token = data.token;
+            localStorage.setItem("cyber_token", token);
+            $("pass").value = "";
+            showMain();
+            refresh();
+        }
+
+        function logout() {
+            token = "";
+            me = null;
+            localStorage.removeItem("cyber_token");
+            $("mainBox").classList.add("hidden");
+            $("authBox").classList.remove("hidden");
+            status("Logged out");
+        }
+
+        function showMain() {
+            $("authBox").classList.add("hidden");
+            $("mainBox").classList.remove("hidden");
+        }
+
+        async function refresh() {
+            if (!token) return;
+            const r = await api("GET");
+            if (r.status === 401) { logout(); return status("Session ended. Log in again.", "error"); }
+            if (!r.ok) return status(r.text, "error");
+            me = JSON.parse(r.text);
+            showMain();
+            render();
+            status("Updated " + new Date().toLocaleTimeString(), "ok");
+        }
+
+        function render() {
+            const admin = me.role === "admin";
+            $("who").textContent = me.username;
+            $("role").textContent = me.role;
+            $("banner").style.display = me.locked ? "block" : "none";
+            $("adminLock").classList.toggle("hidden", !admin);
+            $("unlockBox").classList.toggle("hidden", !(admin && me.locked));
+            $("adminBox").classList.toggle("hidden", !admin);
+
+            const panel = $("panel");
+            panel.innerHTML = "";
+            me.states.forEach((s, i) => {
+                const n = i + 1;
+                const allowed = admin || (me.permissions && me.permissions[n] === true);
+                const disabled = me.locked || !allowed;
+                panel.insertAdjacentHTML("beforeend",
+                    `<div class="row">
+           <span>Channel ${n}: <b>${esc(s)}</b>${allowed ? "" : " (no access)"}</span>
+           <span>
+             <button ${disabled ? "disabled" : ""} onclick="setRelay(${n}, 'ON')">ON</button>
+             <button ${disabled ? "disabled" : ""} onclick="setRelay(${n}, 'OFF')">OFF</button>
+           </span>
+         </div>`);
+            });
         }
 
         async function setRelay(channel, state) {
-            const token = document.getElementById("token").value.trim();
-            if (!token) {
-                showStatus("Type your token first.", "error");
-                return;
-            }
-            showStatus("Sending command...", "");
-            try {
-                const res = await fetch("/api/relay", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json", "Authorization": token },
-                    body: JSON.stringify({ channel, state })
-                });
-                const text = await res.text();
-                if (res.status === 401) {
-                    showStatus("Token is wrong. It must match RELAY_TOKEN in Vercel exactly.", "error");
-                    return;
-                }
-                if (!res.ok) {
-                    showStatus("Server problem: " + text, "error");
-                    return;
-                }
-                showStatus(`Channel ${channel} set to ${state}. The relay changes within about 3 seconds.`, "ok");
-                loadStates();
-            } catch (err) {
-                showStatus("Command failed to send. Check your connection.", "error");
-            }
+            const r = await api("POST", { action: "setRelay", channel, state });
+            status(r.ok ? `Channel ${channel} set to ${state}` : r.text, r.ok ? "ok" : "error");
+            refresh();
         }
 
-        loadStates();
-        setInterval(loadStates, 5000);
+        async function lockdown() {
+            if (!confirm("Turn ALL relays OFF and lock the controls?")) return;
+            const r = await api("POST", { action: "lockdown" });
+            status(r.text, r.ok ? "ok" : "error");
+            refresh();
+        }
+
+        async function unlock() {
+            const r = await api("POST", { action: "unlock", password: $("unlockPass").value });
+            $("unlockPass").value = "";
+            status(r.ok ? "Unlocked. Relays stay OFF until you turn them on." : r.text, r.ok ? "ok" : "error");
+            refresh();
+        }
+
+        async function loadUsers() {
+            const r = await api("POST", { action: "listUsers" });
+            if (!r.ok) return status(r.text, "error");
+            const users = JSON.parse(r.text);
+            const box = $("users");
+            box.innerHTML = "";
+            users.forEach((u) => {
+                if (u.role === "admin") {
+                    box.insertAdjacentHTML("beforeend", `<div class="box"><b>${esc(u.username)}</b> (admin, full access)</div>`);
+                    return;
+                }
+                const boxes = [1, 2, 3, 4].map((c) =>
+                    `<label><input type="checkbox" data-ch="${c}" ${u.permissions[c] ? "checked" : ""} style="width:auto"> CH${c}</label>`
+                ).join(" ");
+                const approveBtn = u.approved
+                    ? ""
+                    : `<button onclick="approve('${esc(u.username)}', this)">Approve</button>`;
+                box.insertAdjacentHTML("beforeend",
+                    `<div class="box" data-user="${esc(u.username)}">
+           <b>${esc(u.username)}</b> ${u.approved ? "" : "<i>(pending)</i>"}
+           <div>${boxes}</div>
+           <div>
+             ${approveBtn}
+             <button onclick="savePerms('${esc(u.username)}', this)">Save access</button>
+             <button onclick="deny('${esc(u.username)}')">Remove</button>
+           </div>
+         </div>`);
+            });
+        }
+
+        function collectPerms(el) {
+            const p = {};
+            el.querySelectorAll("input[data-ch]").forEach((cb) => { p[cb.dataset.ch] = cb.checked; });
+            return p;
+        }
+
+        async function approve(username, btn) {
+            const perms = collectPerms(btn.closest("[data-user]"));
+            const r = await api("POST", { action: "approve", username, permissions: perms });
+            status(r.ok ? `${username} approved` : r.text, r.ok ? "ok" : "error");
+            loadUsers();
+        }
+
+        async function savePerms(username, btn) {
+            const perms = collectPerms(btn.closest("[data-user]"));
+            const r = await api("POST", { action: "setPermissions", username, permissions: perms });
+            status(r.ok ? `Access saved for ${username}` : r.text, r.ok ? "ok" : "error");
+        }
+
+        async function deny(username) {
+            if (!confirm(`Remove ${username}?`)) return;
+            const r = await api("POST", { action: "deny", username });
+            status(r.ok ? `${username} removed` : r.text, r.ok ? "ok" : "error");
+            loadUsers();
+        }
+
+        async function loadLogs() {
+            const r = await api("POST", { action: "logs" });
+            $("logs").textContent = r.ok ? JSON.parse(r.text).join("\n") : r.text;
+        }
+
+        async function runAI() {
+            $("ai").textContent = "Reviewing...";
+            const r = await api("POST", { action: "aiReview" });
+            $("ai").textContent = r.ok ? JSON.parse(r.text).text : r.text;
+        }
+
+        if (token) refresh();
+        setInterval(() => { if (token && me) refresh(); }, 5000);
     </script>
 </body>
 
