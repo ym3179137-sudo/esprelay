@@ -27,7 +27,7 @@ function db() {
     }
     return firebaseApp.database();
 }
-const permissions = user.role === "admin" ? Object.fromEntries(CHANNELS.map((c) => [c, true])) : user.permissions || defaultPerms();
+
 
 async function fb(path, method = "GET", body) {
     const ref = db().ref(path);
