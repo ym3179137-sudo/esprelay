@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import admin from "firebase-admin";
 
 const KEYS = ["relay1", "relay2", "relay3", "relay4"];
 const CHANNELS = [1, 2, 3, 4];
@@ -12,18 +13,36 @@ function env(name) {
     return v;
 }
 
-async function fb(path, method = "GET", body, query = "") {
-    const base = env("FIREBASE_DB_URL").replace(/\/$/, "");
-    const secret = env("FIREBASE_DB_SECRET");
-    const r = await fetch(`${base}/${path}.json?${query}auth=${secret}`, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (!r.ok) throw new Error(`Firebase ${method} ${path} failed: ${r.status}`);
-    return r.json();
+// ---------- Firebase (service account) ----------
+let firebaseApp = null;
+function db() {
+    if (!firebaseApp) {
+        const sa = JSON.parse(env("FIREBASE_SERVICE_ACCOUNT"));
+        firebaseApp = admin.apps.length
+            ? admin.app()
+            : admin.initializeApp({
+                credential: admin.credential.cert(sa),
+                databaseURL: env("FIREBASE_DB_URL"),
+            });
+    }
+    return firebaseApp.database();
 }
 
+async function fb(path, method = "GET", body) {
+    const ref = db().ref(path);
+    if (method === "GET") return (await ref.get()).val();
+    if (method === "PUT") return ref.set(body);
+    if (method === "PATCH") return ref.update(body);
+    if (method === "DELETE") return ref.remove();
+    if (method === "POST") return ref.push(body);
+    throw new Error("Unknown method " + method);
+}
+
+async function recentLogs() {
+    return (await db().ref("logs").limitToLast(50).get()).val() || {};
+}
+
+// ---------- Passwords, sessions, helpers ----------
 function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
     const hash = crypto.pbkdf2Sync(password, salt, 100000, 32, "sha256").toString("hex");
     return { salt, hash };
@@ -103,6 +122,7 @@ async function getStates() {
     return { locked, states };
 }
 
+// ---------- AI (advice only) ----------
 async function askAI(prompt) {
     if (process.env.GEMINI_API_KEY) {
         const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -138,6 +158,7 @@ async function askAI(prompt) {
     throw new Error("No AI answered. Check GEMINI_API_KEY and OPENROUTER_API_KEY in Vercel.");
 }
 
+// ---------- Request handling ----------
 export default async function handler(req, res) {
     try {
         if (req.method === "GET") return await handleGet(req, res);
@@ -155,7 +176,7 @@ async function handleGet(req, res) {
     if (q.check) {
         return res.status(200).json({
             firebase_url_set: !!process.env.FIREBASE_DB_URL,
-            firebase_secret_set: !!process.env.FIREBASE_DB_SECRET,
+            firebase_service_account_set: !!process.env.FIREBASE_SERVICE_ACCOUNT,
             relay_token_set: !!process.env.RELAY_TOKEN,
             session_secret_set: !!process.env.SESSION_SECRET,
             lockdown_password_set: !!process.env.LOCKDOWN_PASSWORD,
@@ -164,9 +185,9 @@ async function handleGet(req, res) {
         });
     }
 
-    // ESP32 device reads plain text: "ON,OFF,ON,OFF"
+    // ESP32 device: plain text "ON,OFF,ON,OFF"
     if (q.device) {
-        if (!process.env.RELAY_TOKEN || req.headers["x-device-token"] !== process.env.RELAY_TOKEN) {
+        if (!process.env.RELAY_TOKEN || (req.headers["x-device-token"] || "").trim() !== process.env.RELAY_TOKEN.trim()) {
             return res.status(401).send("Bad device token");
         }
         const { states } = await getStates();
@@ -245,13 +266,13 @@ async function handlePost(req, res) {
         }
 
         case "logs": {
-            const logs = (await fb("logs", "GET", undefined, "orderBy=%22%24key%22&limitToLast=50&")) || {};
+            const logs = await recentLogs();
             const lines = Object.values(logs).map((e) => `${e.at} | ${e.who} | ${e.action} | ${e.detail} | ${e.ip}`);
             return res.status(200).json(lines.reverse());
         }
 
         case "aiReview": {
-            const logs = (await fb("logs", "GET", undefined, "orderBy=%22%24key%22&limitToLast=50&")) || {};
+            const logs = await recentLogs();
             const lines = Object.values(logs).map((e) => `${e.at} | ${e.who} | ${e.action} | ${e.detail} | ${e.ip}`).join("\n");
             const prompt =
                 "You are a security advisor for a home relay control website. Read these logs and list suspicious " +
