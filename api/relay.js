@@ -1,8 +1,8 @@
 import crypto from "crypto";
 import admin from "firebase-admin";
 
-const KEYS = ["relay1", "relay2", "relay3", "relay4"];
-const CHANNELS = [1, 2, 3, 4];
+const KEYS = ["relay1", "relay2", "relay3", "relay4", "relay5", "relay6", "relay7", "relay8", "relay9"];
+const CHANNELS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -27,6 +27,7 @@ function db() {
     }
     return firebaseApp.database();
 }
+const permissions = user.role === "admin" ? Object.fromEntries(CHANNELS.map((c) => [c, true])) : user.permissions || defaultPerms();
 
 async function fb(path, method = "GET", body) {
     const ref = db().ref(path);
@@ -99,7 +100,9 @@ async function audit(who, action, detail, req) {
 }
 
 function defaultPerms() {
-    return { 1: false, 2: false, 3: false, 4: false };
+    const p = {};
+    for (const c of CHANNELS) p[c] = false;
+    return p;
 }
 
 function cleanPerms(input) {
